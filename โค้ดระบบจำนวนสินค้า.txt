@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบยิงออเดอร์สินค้า (Order Scanner)</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg);
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #1e293b;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        .scanner-section {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            background: #eff6ff;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary);
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .alert-msg {
+            color: var(--danger);
+            font-weight: bold;
+            margin-bottom: 10px;
+            min-height: 24px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 10px 12px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f1f5f9;
+        }
+
+        .action-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .signature-section {
+            display: none; /* ซ่อนไว้ จะแสดงเฉพาะตอนพิมพ์ */
+            margin-top: 50px;
+            justify-content: space-between;
+        }
+
+        .signature-box {
+            text-align: center;
+            width: 200px;
+        }
+
+        .signature-line {
+            border-bottom: 1px dashed #000;
+            margin-bottom: 8px;
+            height: 40px;
+        }
+
+        .btn-print {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            float: right;
+        }
+
+        .btn-print:hover {
+            background: #059669;
+        }
+
+        /* สำหรับการสั่งพิมพ์ (Print Mode) */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+
+            .container {
+                box-shadow: none;
+                padding: 0;
+                max-width: 100%;
+            }
+
+            .scanner-section, .btn-print, .action-btn, .alert-msg {
+                display: none !important;
+            }
+
+            .signature-section {
+                display: flex !important;
+            }
+
+            table {
+                border-color: #000;
+            }
+
+            th, td {
+                border-color: #000;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>ระบบบันทึกและยิงออเดอร์สินค้า</h2>
+
+    <!-- ช่องสำหรับยิงบาร์โค้ด -->
+    <div class="scanner-section">
+        <input type="text" id="barcodeInput" placeholder="สแกน Barcode / QR Code ที่นี่..." autofocus>
+    </div>
+
+    <!-- แสดงข้อความเตือนยิงซ้ำ -->
+    <div id="alertMsg" class="alert-msg"></div>
+
+    <!-- ตัวระบุจำนวนรวม -->
+    <div class="stats-bar">
+        <span>รายการทั้งหมดที่ยิงแล้ว: <span id="totalItems" style="color: var(--primary);">0</span> รายการ</span>
+        <button class="btn-print" onclick="window.print()">🖨️ พิมพ์ใบสรุปออเดอร์</button>
+    </div>
+
+    <!-- ตารางรวมออเดอร์ที่ยิงไว้ -->
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 10%;">ลำดับ</th>
+                <th style="width: 45%;">รหัสสินค้า / บาร์โค้ด</th>
+                <th style="width: 30%;">เวลาที่บันทึก</th>
+                <th class="action-btn-head" style="width: 15%;">จัดการ</th>
+            </tr>
+        </thead>
+        <tbody id="orderList">
+            <!-- ข้อมูลรายการจะเพิ่มที่นี่ -->
+        </tbody>
+    </table>
+
+    <!-- ส่วนเซ็นชื่อสำหรับพิมพ์ออกมา -->
+    <div class="signature-section">
+        <div class="signature-box">
+            <div class="signature-line"></div>
+            <p>ลงชื่อ..........................................<br>( ผู้ยิงออเดอร์ / ผู้ส่ง )</p>
+        </div>
+        <div class="signature-box">
+            <div class="signature-line"></div>
+            <p>ลงชื่อ..........................................<br>( ผู้ตรวจสอบ / ผู้รับ )</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const scannedCodes = new Set();
+    const barcodeInput = document.getElementById('barcodeInput');
+    const orderList = document.getElementById('orderList');
+    const totalItems = document.getElementById('totalItems');
+    const alertMsg = document.getElementById('alertMsg');
+
+    // สร้างระบบเสียงเตือนความถี่สูง (Beep Audio) ด้วย Web Audio API (ไม่ต้องพึ่งไฟล์ภายนอก)
+    function playWarningSound() {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // เสียงเตือนครั้งที่ 1
+        const osc1 = audioCtx.createOscillator();
+        const gain1 = audioCtx.createGain();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(850, audioCtx.currentTime); 
+        osc1.connect(gain1);
+        gain1.connect(audioCtx.destination);
+        osc1.start();
+        osc1.stop(audioCtx.currentTime + 0.15);
+
+        // เสียงเตือนครั้งที่ 2 (แบบซ้ำซ้อนเพื่อให้รู้ว่าผิดพลาด)
+        setTimeout(() => {
+            const osc2 = audioCtx.createOscillator();
+            const gain2 = audioCtx.createGain();
+            osc2.type = 'sawtooth';
+            osc2.frequency.setValueAtTime(850, audioCtx.currentTime);
+            osc2.connect(gain2);
+            gain2.connect(audioCtx.destination);
+            osc2.start();
+            osc2.stop(audioCtx.currentTime + 0.2);
+        }, 180);
+    }
+
+    // ฟัง Event การกด Enter (เครื่องยิงบาร์โค้ดจะส่งค่า Enter ต่อท้ายเสมอ)
+    barcodeInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            const code = this.value.trim();
+            
+            if (code === "") return;
+
+            // ตรวจสอบว่ายิงซ้ำหรือไม่
+            if (scannedCodes.has(code)) {
+                playWarningSound(); // เล่นเสียงเตือน
+                alertMsg.innerText = `⚠️ รหัส "${code}" ถูกยิงไปแล้ว! (ยิงซ้ำ)`;
+                this.value = '';
+                return;
+            }
+
+            // ถ้ารหัสไม่ซ้ำ ให้บันทึกข้อมูล
+            scannedCodes.add(code);
+            alertMsg.innerText = ''; // ล้างข้อความเตือน
+
+            const now = new Date().toLocaleTimeString('th-TH');
+            const rowCount = orderList.rows.length + 1;
+
+            const row = document.createElement('tr');
+            row.setAttribute('data-code', code);
+            row.innerHTML = `
+                <td>${rowCount}</td>
+                <td><strong>${code}</strong></td>
+                <td>${now}</td>
+                <td><button class="action-btn" onclick="removeItem('${code}', this)">ลบ</button></td>
+            `;
+
+            orderList.appendChild(row);
+            updateTotal();
+
+            // ล้างค่าในช่องกรอก และโฟกัสรอการยิงถัดไป
+            this.value = '';
+            this.focus();
+        }
+    });
+
+    // ฟังก์ชันลบรายการ
+    function removeItem(code, btnElement) {
+        scannedCodes.delete(code);
+        const row = btnElement.closest('tr');
+        row.remove();
+        reIndexTable();
+        updateTotal();
+        barcodeInput.focus();
+    }
+
+    // อัปเดตตัวเลขลำดับใหม่หลังมีการลบ
+    function reIndexTable() {
+        const rows = orderList.querySelectorAll('tr');
+        rows.forEach((row, index) => {
+            row.cells[0].innerText = index + 1;
+        });
+    }
+
+    // อัปเดตจำนวนรายการรวม
+    function updateTotal() {
+        totalItems.innerText = scannedCodes.size;
+    }
+
+    // ล็อคให้ Cursor อยู่ที่ช่องยิงบาร์โค้ดเสมอ
+    document.addEventListener('click', function(e) {
+        if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') {
+            barcodeInput.focus();
+        }
+    });
+</script>
+
+</body>
+</html>
